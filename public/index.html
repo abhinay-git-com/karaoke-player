@@ -1,0 +1,352 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Vocalise - Advanced AI Karaoke Player & Vocal Extractor</title>
+  <meta name="description" content="Extract vocals, split frequencies, change pitch and tempo, sync lyrics, and sing karaoke with our premium audio dashboard.">
+  <!-- Fonts and Icons -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@400;600;900&family=Outfit:wght@300;400;600;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+  <!-- Stylesheet -->
+  <link rel="stylesheet" href="css/styles.css?v=3.7">
+  <!-- Tone.js for advanced web audio processing -->
+  <script src="js/lib/Tone.js?v=2.0"></script>
+</head>
+<body>
+  <!-- Reactive Canvas Background -->
+  <canvas id="particle-canvas"></canvas>
+
+  <div class="app-container">
+    <!-- Header -->
+    <header class="main-header">
+      <div class="logo">
+        <i class="fa-solid fa-microphone-lines logo-icon"></i>
+        <h1>VOCAL<span>ISE</span></h1>
+      </div>
+      <div class="header-status">
+        <span id="audio-engine-status" class="status-indicator offline">
+          <i class="fa-solid fa-circle"></i> Audio Engine: Offline
+        </span>
+      </div>
+    </header>
+
+    <!-- Main Content Area -->
+    <main class="dashboard-grid">
+      
+      <!-- Left Column: Playlist & Upload -->
+      <section class="dashboard-panel playlist-panel glassmorphic">
+        <div class="panel-header">
+          <h2><i class="fa-solid fa-music"></i> Library</h2>
+        </div>
+        
+        <!-- Compact Drag & Drop Zone -->
+        <div class="drag-drop-zone" id="drop-zone" style="display: flex; align-items: center; justify-content: center; gap: 8px; padding: 10px; margin-bottom: 12px; border-radius: 10px; border-width: 1.5px;">
+          <i class="fa-solid fa-cloud-arrow-up upload-icon" style="font-size: 1.1rem; margin: 0; filter: none;"></i>
+          <p style="font-size: 0.8rem; margin: 0; font-weight: 500;">Drag audio here or click to browse</p>
+          <input type="file" id="file-input" accept="audio/*" style="display: none;">
+        </div>
+
+        <!-- Song Downloader & Search -->
+        <div class="search-container">
+          <div class="search-input-wrapper">
+            <i class="fa-solid fa-magnifying-glass search-icon-left"></i>
+            <input type="text" id="search-input" placeholder="Search & download songs...">
+            <button id="btn-search" title="Search"><i class="fa-solid fa-arrow-right"></i></button>
+          </div>
+
+          <div class="search-results-wrapper" id="search-results-wrapper" style="display: none;">
+            <div class="search-results-header">
+              <h4>Search Results</h4>
+              <button id="btn-close-search" title="Close Results"><i class="fa-solid fa-xmark"></i></button>
+            </div>
+            <ul class="search-results-list" id="search-results-list">
+              <!-- Dynamically populated -->
+            </ul>
+          </div>
+        </div>
+
+        <div class="playlist-container">
+          <div class="playlist-header">
+            <h3>Playlist</h3>
+            <span id="playlist-count">0 tracks</span>
+          </div>
+          <ul class="track-list" id="track-list">
+            <!-- Dynamically populated -->
+          </ul>
+        </div>
+      </section>
+
+      <!-- Center Column: Core Player & Visualizer -->
+      <section class="dashboard-panel player-panel glassmorphic">
+        <!-- Visualizer Area -->
+        <div class="visualizer-wrapper">
+          <canvas id="visualizer-canvas" width="450" height="450"></canvas>
+          <div class="circle-player-info">
+            <span class="track-genre" id="now-playing-artist">Ready to Play</span>
+            <h3 class="track-title" id="now-playing-title">Select or drag a song</h3>
+          </div>
+        </div>
+
+        <!-- Waveform visualizer -->
+        <div class="waveform-container">
+          <canvas id="waveform-canvas" height="60"></canvas>
+        </div>
+
+        <!-- Audio Progress Slider -->
+        <div class="progress-area">
+          <span class="time-display" id="time-current">0:00</span>
+          <div class="progress-bar-container" id="progress-bar-container">
+            <div class="progress-bar-fill" id="progress-bar-fill"></div>
+            <div class="progress-handle" id="progress-handle"></div>
+          </div>
+          <span class="time-display" id="time-total">0:00</span>
+        </div>
+
+        <!-- Player Controls -->
+        <div class="player-controls">
+          <button class="control-btn secondary-btn" id="btn-volume-down" title="Volume Down">
+            <i class="fa-solid fa-volume-low"></i>
+          </button>
+          <button class="control-btn secondary-btn" id="btn-shuffle" title="Shuffle">
+            <i class="fa-solid fa-shuffle"></i>
+          </button>
+          <button class="control-btn secondary-btn" id="btn-prev" title="Previous Track">
+            <i class="fa-solid fa-backward-step"></i>
+          </button>
+          
+          <button class="control-btn play-btn" id="btn-play-pause" title="Play">
+            <i class="fa-solid fa-play play-icon"></i>
+          </button>
+          
+          <button class="control-btn secondary-btn" id="btn-next" title="Next Track">
+            <i class="fa-solid fa-forward-step"></i>
+          </button>
+          <button class="control-btn secondary-btn" id="btn-loop" title="Loop Track">
+            <i class="fa-solid fa-repeat"></i>
+          </button>
+          <button class="control-btn secondary-btn" id="btn-volume-up" title="Volume Up">
+            <i class="fa-solid fa-volume-high"></i>
+          </button>
+        </div>
+      </section>
+
+      <!-- Right Column: Studio Controls & Lyrics -->
+      <section class="dashboard-panel studio-lyrics-panel glassmorphic">
+        <!-- Tab Navigation -->
+        <div class="tab-navigation">
+          <button class="tab-btn active" data-tab="tab-studio">
+            <i class="fa-solid fa-sliders"></i> Vocal & DSP Studio
+          </button>
+          <button class="tab-btn" data-tab="tab-lyrics">
+            <i class="fa-solid fa-microphone"></i> Karaoke Lyrics
+          </button>
+        </div>
+
+        <!-- Tab Contents -->
+        <div class="tab-content-container">
+          
+          <!-- TAB 1: STUDIO CONTROLS -->
+          <div class="tab-content active" id="tab-studio">
+            <!-- Preset Selectors -->
+            <div class="studio-section">
+              <h4>Presets</h4>
+              <div class="preset-grid">
+                <button class="preset-btn active" data-preset="original">Original</button>
+                <button class="preset-btn" data-preset="karaoke">Karaoke</button>
+                <button class="preset-btn" data-preset="vocals">Acapella</button>
+                <button class="preset-btn" data-preset="bass-boost">Bass Boost</button>
+              </div>
+            </div>
+
+            <!-- Main Vocal Extraction Sliders -->
+            <div class="studio-section">
+              <div class="slider-header">
+                <h4>Vocal Cut Depth</h4>
+                <span id="val-vocal-cut">0%</span>
+              </div>
+              <div class="slider-wrapper">
+                <i class="fa-solid fa-user-slash slider-icon"></i>
+                <input type="range" id="slider-vocal-cut" min="0" max="100" value="0" class="neon-slider">
+              </div>
+              <p class="slider-desc">Suppresses center vocals. Keeps stereo bass and high-end detail.</p>
+            </div>
+
+            <!-- Pitch and Tempo Shift (Karaoke Essentials) -->
+            <div class="studio-section">
+              <div class="control-row-grid">
+                <div class="slider-group">
+                  <div class="slider-header">
+                    <h4>Key (Pitch)</h4>
+                    <span id="val-pitch">0</span>
+                  </div>
+                  <div class="slider-wrapper">
+                    <i class="fa-solid fa-music slider-icon"></i>
+                    <input type="range" id="slider-pitch" min="-6" max="6" value="0" class="neon-slider">
+                  </div>
+                  <span class="range-hint">Semitones</span>
+                </div>
+                
+                <div class="slider-group">
+                  <div class="slider-header">
+                    <h4>Tempo (Speed)</h4>
+                    <span id="val-tempo">1.0x</span>
+                  </div>
+                  <div class="slider-wrapper">
+                    <i class="fa-solid fa-gauge-high slider-icon"></i>
+                    <input type="range" id="slider-tempo" min="50" max="150" value="100" class="neon-slider">
+                  </div>
+                  <span class="range-hint">Playback Rate</span>
+                </div>
+              </div>
+            </div>
+
+            <!-- Studio Effects: Reverb and Echo -->
+            <div class="studio-section">
+              <h4>Vocal FX (Reverb & Echo)</h4>
+              <div class="control-row-grid">
+                <div class="slider-group">
+                  <div class="slider-header">
+                    <h5>Reverb Mix</h5>
+                    <span id="val-reverb">0%</span>
+                  </div>
+                  <input type="range" id="slider-reverb" min="0" max="100" value="0" class="neon-slider">
+                </div>
+                <div class="slider-group">
+                  <div class="slider-header">
+                    <h5>Echo / Delay</h5>
+                    <span id="val-delay">0%</span>
+                  </div>
+                  <input type="range" id="slider-delay" min="0" max="100" value="0" class="neon-slider">
+                </div>
+              </div>
+            </div>
+
+            <!-- Graphic Equalizer -->
+            <div class="studio-section">
+              <h4>3-Band Graphic EQ</h4>
+              <div class="eq-container">
+                <div class="eq-band">
+                  <input type="range" id="slider-eq-bass" min="-12" max="12" value="0" orient="vertical" class="vertical-slider">
+                  <span class="eq-label">Bass</span>
+                  <span class="eq-value" id="val-eq-bass">0dB</span>
+                </div>
+                <div class="eq-band">
+                  <input type="range" id="slider-eq-mid" min="-12" max="12" value="0" orient="vertical" class="vertical-slider">
+                  <span class="eq-label">Mid</span>
+                  <span class="eq-value" id="val-eq-mid">0dB</span>
+                </div>
+                <div class="eq-band">
+                  <input type="range" id="slider-eq-treble" min="-12" max="12" value="0" orient="vertical" class="vertical-slider">
+                  <span class="eq-label">Treble</span>
+                  <span class="eq-value" id="val-eq-treble">0dB</span>
+                </div>
+              </div>
+            </div>
+
+            <!-- Microphone Input Controls -->
+            <div class="studio-section">
+              <h4>Microphone Input (Sing Along)</h4>
+              <div class="slider-group">
+                <div class="slider-header">
+                  <h5>Mic Volume</h5>
+                  <span id="val-mic-volume">80%</span>
+                </div>
+                <input type="range" id="slider-mic-volume" min="0" max="100" value="80" class="neon-slider" disabled>
+              </div>
+              
+              <div style="margin-top: 14px; display: flex; flex-direction: column; gap: 10px;">
+
+                <!-- Mic Enable/Disable Switch -->
+                <div style="display: flex; align-items: center; justify-content: space-between;">
+                  <span class="slider-desc" style="margin: 0; max-width: 70%; line-height: 1.3;">Enable Microphone</span>
+                  <label class="switch-label" style="position: relative; display: inline-block; width: 44px; height: 22px;">
+                    <input type="checkbox" id="toggle-mic-active" style="display: none;">
+                    <span class="switch-slider" style="position: absolute; cursor: pointer; top: 0; left: 0; right: 0; bottom: 0; background-color: rgba(255, 255, 255, 0.1); border: 1px solid rgba(255, 255, 255, 0.2); transition: 0.3s; border-radius: 34px;"></span>
+                  </label>
+                </div>
+                
+                <!-- Monitor Switch -->
+                <div style="display: flex; align-items: center; justify-content: space-between;">
+                  <span class="slider-desc" style="margin: 0; max-width: 70%; line-height: 1.3;">Hear Yourself (Mic Monitor - Use headphones to avoid feedback loop)</span>
+                  <label class="switch-label" style="position: relative; display: inline-block; width: 44px; height: 22px;">
+                    <input type="checkbox" id="toggle-mic-monitor" style="display: none;">
+                    <span class="switch-slider" style="position: absolute; cursor: pointer; top: 0; left: 0; right: 0; bottom: 0; background-color: rgba(255, 255, 255, 0.1); border: 1px solid rgba(255, 255, 255, 0.2); transition: 0.3s; border-radius: 34px;"></span>
+                  </label>
+                </div>
+              </div>
+            </div>
+
+            <!-- Export Studio Section -->
+            <div class="studio-section export-section">
+              <button class="export-btn" id="btn-export">
+                <i class="fa-solid fa-circle-dot recording-pulse"></i>
+                <span id="export-btn-text">Record & Export Karaoke Track</span>
+              </button>
+              <div class="export-status" id="export-status" style="display: none;">
+                Recording... Play song and stop when done.
+                <span id="recording-timer">00:00</span>
+              </div>
+            </div>
+          </div>
+
+          <!-- TAB 2: KARAOKE LYRICS -->
+          <div class="tab-content" id="tab-lyrics">
+            <div class="lyrics-view-selector">
+              <button class="sub-tab-btn active" id="btn-view-lyrics">Lyrics Screen</button>
+              <button class="sub-tab-btn" id="btn-sync-lyrics">Lyrics Creator</button>
+            </div>
+
+            <!-- Lyrics Display screen -->
+            <div class="lyrics-display-wrapper" id="lyrics-display-wrapper">
+              <div class="lyrics-container" id="lyrics-container">
+                <div class="lyric-prompt">Upload an LRC file or tag lyrics to start singing!</div>
+              </div>
+            </div>
+
+            <!-- Lyrics Syncing Engine -->
+            <div class="lyrics-sync-panel" id="lyrics-sync-panel" style="display: none;">
+              <div class="lyrics-input-area" id="lyrics-input-area">
+                <p class="sync-instructions">Paste lyrics below (one line per line), start the song, and click <strong>"Tag Line"</strong> or press <strong>[SPACEBAR]</strong> to sync timestamps.</p>
+                <textarea id="raw-lyrics-input" placeholder="Line 1 of song&#10;Line 2 of song&#10;Line 3 of song..."></textarea>
+                <button class="action-btn" id="btn-start-sync">Initialize Sync Editor</button>
+              </div>
+
+              <div class="lyrics-tagger-area" id="lyrics-tagger-area" style="display: none;">
+                <div class="tagger-track-info">
+                  <span id="tagger-line-prev">---</span>
+                  <div class="tagger-line-current" id="tagger-line-current">Press Tag to begin...</div>
+                  <span id="tagger-line-next">---</span>
+                </div>
+                <div class="tagger-controls">
+                  <button class="tag-btn" id="btn-tag-line"><i class="fa-solid fa-stopwatch"></i> Tag Line [SPACE]</button>
+                  <button class="action-btn secondary" id="btn-reset-sync">Reset</button>
+                  <button class="action-btn success" id="btn-save-sync">Save LRC</button>
+                </div>
+                <div class="tagger-list-wrapper">
+                  <ul class="tagger-list" id="tagger-list"></ul>
+                </div>
+              </div>
+            </div>
+          </div>
+
+        </div>
+      </section>
+
+    </main>
+  </div>
+
+  <!-- Notification Popup -->
+  <div class="notification" id="notification">
+    <span class="notification-text" id="notification-text">Notification message</span>
+  </div>
+
+  <!-- Audio scripts -->
+  <script src="js/audio-processor.js?v=3.7"></script>
+  <script src="js/visualizers.js?v=3.6"></script>
+  <script src="js/lyrics.js?v=3.6"></script>
+  <script src="js/app.js?v=3.8"></script>
+</body>
+</html>
